@@ -844,6 +844,12 @@ class Container(_CustomDict):  # type: ignore[type-arg]
         cur = ""
         _key = decode(_key)
         for table in aot.body:
+            if (
+                cur.strip(" ")
+                and not cur.strip(" ").endswith("\n")
+                and "\n" not in table.trivia.indent
+            ):
+                cur += "\n"
             cur += self._render_aot_table(table, prefix=_key)
 
         return cur
@@ -855,7 +861,10 @@ class Container(_CustomDict):  # type: ignore[type-arg]
 
         scope_aots, empty_aots = _plan_empty_aots(table.value.body)
         newline_in_table_trivia = (
-            "\n" if "\n" not in table.trivia.trail and bool(scope_aots) else ""
+            "\n"
+            if "\n" not in table.trivia.trail
+            and (len(table.value) > 0 or bool(scope_aots))
+            else ""
         )
 
         cur += (

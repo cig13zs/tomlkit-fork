@@ -2098,3 +2098,64 @@ def test_emptied_aot_before_out_of_order_super_table_round_trips(
 
     out = doc.as_string()
     assert parse(out).unwrap() == doc.unwrap()
+
+
+@pytest.mark.parametrize(
+    ("content", "mutate", "expected_text", "expected_data"),
+    [
+        (
+            "[[a]]\nx = 1",
+            lambda d: d["a"].append({"k": 1}),
+            "[[a]]\nx = 1\n[[a]]\nk = 1\n",
+            {"a": [{"x": 1}, {"k": 1}]},
+        ),
+        (
+            "[[a]]\nx = 1 # comment",
+            lambda d: d["a"].append({"k": 1}),
+            "[[a]]\nx = 1 # comment\n[[a]]\nk = 1\n",
+            {"a": [{"x": 1}, {"k": 1}]},
+        ),
+        (
+            "[[a]]",
+            lambda d: d["a"][0].__setitem__("y", 2),
+            "[[a]]\ny = 2\n",
+            {"a": [{"y": 2}]},
+        ),
+        (
+            "[[a]] # comment",
+            lambda d: d["a"][0].__setitem__("y", 2),
+            "[[a]] # comment\ny = 2\n",
+            {"a": [{"y": 2}]},
+        ),
+        (
+            "[[a]]",
+            lambda d: d["a"].append({"k": 1}),
+            "[[a]]\n[[a]]\nk = 1\n",
+            {"a": [{}, {"k": 1}]},
+        ),
+        (
+            "[[a]]\n[[a.b]]\nx = 1",
+            lambda d: d["a"][0]["b"].append({"k": 1}),
+            "[[a]]\n[[a.b]]\nx = 1\n[[a.b]]\nk = 1\n",
+            {"a": [{"b": [{"x": 1}, {"k": 1}]}]},
+        ),
+        (
+            "[[a]]\n[[a.b]]",
+            lambda d: d["a"][0]["b"][0].__setitem__("y", 2),
+            "[[a]]\n[[a.b]]\ny = 2\n",
+            {"a": [{"b": [{"y": 2}]}]},
+        ),
+    ],
+)
+def test_aot_without_trailing_newline_mutation_round_trips(
+    content: str,
+    mutate: Callable[[TOMLDocument], None],
+    expected_text: str,
+    expected_data: dict[str, Any],
+) -> None:
+    doc = parse(content)
+    mutate(doc)
+
+    rendered = doc.as_string()
+    assert rendered == expected_text
+    assert parse(rendered).unwrap() == expected_data
